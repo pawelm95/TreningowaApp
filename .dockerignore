@@ -1,0 +1,6 @@
+data
+.git
+node_modules
+*.db
+*.db-*
+fly.toml
