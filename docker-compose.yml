@@ -1,0 +1,27 @@
+# Wdrożenie z automatycznym HTTPS (Caddy pobiera certyfikat sam).
+# Użycie na serwerze VPS z Dockerem:
+#   DOMAIN=trening.twojadomena.pl ADMIN_PASSWORD='mocne-haslo-admina' docker compose up -d --build
+# Domena musi wskazywać (rekord A) na adres IP serwera, a porty 80 i 443 muszą być otwarte.
+services:
+  app:
+    build: .
+    restart: unless-stopped
+    environment:
+      ADMIN_USER: admin
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?ustaw ADMIN_PASSWORD}
+    volumes:
+      - appdata:/data
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    command: caddy reverse-proxy --from ${DOMAIN:?ustaw DOMAIN} --to app:3000
+    volumes:
+      - caddydata:/data
+    depends_on:
+      - app
+volumes:
+  appdata:
+  caddydata:

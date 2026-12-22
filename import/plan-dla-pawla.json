@@ -1,0 +1,321 @@
+{
+  "name": "Plan dla Pawła",
+  "info": "CEL\nNabrać masy mięśniowej, zwiększyć zakresy ruchów na basen.\n\nKIEDY TRENUJESZ\nPoniedziałek: Trening A\nWtorek: wolne\nŚroda: Trening B\nCzwartek: wolne\nPiątek: Trening A\nSobota: wolne\nNiedziela: wolne\nPoniedziałek: Trening B i tak dalej (A i B na przemian).\n\nCODZIENNIE\nJak czytać plan treningowy? https://youtu.be/ja0tVXmZMjE\nLekko uginaj kolana, długie wydechy, chowaj ogon.\n\nZALECENIA OGÓLNE DO PLANU\nNajważniejsza jest technika, to jest klucz. Potem dopiero myślimy o dokładaniu ciężaru. Przerwy dobieraj sobie indywidualnie, w tabelkach masz tylko zalecenia. Kiedy ogarniesz już technikę, ważne żeby potem progresować: może to być przez dodanie ciężaru, dodanie powtórzenia, poprawę techniki czy wydłużenie tempa. Istotne jest również żeby pracować blisko upadku mięśniowego (więcej o upadku mięśniowym w eBooku pod nazwą RPE). Kontroluj ciężar i nie spiesz się. Na treningu nie zapomnij o ręczniku i wodzie. Daj z siebie wszystko i wykorzystaj ten czas na maksa.\n\nZALECENIA INDYWIDUALNE\nSkup się na tym żeby nie przeprostowywać lędźwi, doklejać je do oparcia i starać się pilnować oddechu. Pracuj blisko upadku mięśniowego, to klucz do rezultatów, i jedz oczywiście odpowiednio :)",
+  "days": [
+    {
+      "name": "Trening A",
+      "items": [
+        {
+          "name": "Rozgrzewka cardio: rowerek / wioślarz / bieżnia / skakanka",
+          "sets": 1,
+          "reps": "300",
+          "rest": 0,
+          "note": "Rozgrzewka (przed treningiem): wybierz jedną z form, 5 minut",
+          "mode": "time"
+        },
+        {
+          "name": "Wykrok z uginaniem nogi zakrocznej",
+          "video": "https://youtu.be/2diov0xIYHI",
+          "sets": 1,
+          "reps": "8 na stronę",
+          "rest": 0,
+          "note": "Rozgrzewka (przed treningiem)"
+        },
+        {
+          "name": "Skłony boczne w siadzie bocznym",
+          "video": "https://youtu.be/OvDkNO2wiAw",
+          "sets": 1,
+          "reps": "15 na stronę",
+          "rest": 0,
+          "note": "Rozgrzewka (przed treningiem)"
+        },
+        {
+          "name": "Wydłużanie boku w siadzie bocznym",
+          "video": "https://youtu.be/zSRpraCw2J0",
+          "sets": 2,
+          "reps": "10 na stronę",
+          "rest": 0,
+          "note": "Rozgrzewka (przed treningiem)"
+        },
+        {
+          "name": "Skręty tułowia w wykroku wersja trudniejsza",
+          "video": "https://youtu.be/HD66YzG5jUw",
+          "sets": 1,
+          "reps": "10 na stronę",
+          "rest": 0,
+          "note": "Rozgrzewka (przed treningiem)"
+        },
+        {
+          "name": "Open book",
+          "video": "https://youtu.be/xHXXnQIanTE",
+          "sets": 2,
+          "reps": "15 na stronę",
+          "rest": 0,
+          "note": "Rozgrzewka (przed treningiem)"
+        },
+        {
+          "name": "Wykrok w miejscu",
+          "video": "https://youtu.be/djMfI2YrSz4",
+          "sets": 3,
+          "reps": "8 na nogę",
+          "rest": 150,
+          "note": "Tempo: 2001 · Przerwa: 2-3 min · RPE: 8-10",
+          "muscle": "quadriceps",
+          "dbName": "Split Squat with Dumbbells"
+        },
+        {
+          "name": "Isohold na dwójkę",
+          "video": "https://youtu.be/mV1ALZlJO6I",
+          "sets": 4,
+          "reps": "60",
+          "rest": 90,
+          "note": "Przerwa: 1-2 min · RPE: 8-10",
+          "muscle": "hamstrings",
+          "mode": "time"
+        },
+        {
+          "name": "Wiosłowanie jednorącz hantlą",
+          "video": "https://youtu.be/zdMd84neemk",
+          "sets": 3,
+          "reps": "10 na rękę",
+          "rest": 240,
+          "note": "Tempo: 2100 · Przerwa: 3-5 min · RPE: 8-10",
+          "muscle": "middle back",
+          "dbName": "One-Arm Dumbbell Row"
+        },
+        {
+          "name": "Rozpiętki na ławce płaskiej",
+          "video": "https://youtu.be/18E8kBvGluU",
+          "sets": 3,
+          "reps": "15",
+          "rest": 240,
+          "note": "Tempo: 3001 · Przerwa: 3-5 min · RPE: 8-10",
+          "muscle": "chest",
+          "dbName": "Dumbbell Flyes"
+        },
+        {
+          "name": "Wznosy przodem na hantlach - lędźwie do ściany",
+          "video": "https://youtu.be/Mc6jVjCjRZo",
+          "sets": 3,
+          "reps": "12",
+          "rest": 150,
+          "note": "Tempo: 2100 · Przerwa: 2-3 min · RPE: 8-10",
+          "muscle": "shoulders",
+          "dbName": "Front Dumbbell Raise"
+        },
+        {
+          "name": "Wznosy bokiem na hantlach siedząc",
+          "video": "https://youtu.be/2M1HOz8b7ac",
+          "sets": 4,
+          "reps": "15",
+          "rest": 150,
+          "note": "Tempo: 2100 · Przerwa: 2-3 min · RPE: 8-10",
+          "muscle": "shoulders",
+          "dbName": "Seated Side Lateral Raise"
+        },
+        {
+          "name": "Uginanie przedramion z supinacją na hantlach",
+          "video": "https://youtu.be/rbHnGLnAduI",
+          "sets": 3,
+          "reps": "12",
+          "rest": 150,
+          "note": "Tempo: 2100 · Przerwa: 2-3 min · RPE: 8-10",
+          "muscle": "biceps",
+          "dbName": "Dumbbell Alternate Bicep Curl"
+        },
+        {
+          "name": "Prostowanie przedramion jednorącz z hantlą w pochyleniu tułowia",
+          "video": "https://youtu.be/PBKwMCDLJwU",
+          "sets": 3,
+          "reps": "8 na rękę",
+          "rest": 150,
+          "note": "Tempo: 2001 · Przerwa: 2-3 min · RPE: 8-10",
+          "muscle": "triceps",
+          "dbName": "Tricep Dumbbell Kickback"
+        },
+        {
+          "name": "Deska (chowaj ogon)",
+          "video": "https://youtu.be/LNCFx52cubc",
+          "sets": 3,
+          "reps": "60",
+          "rest": 90,
+          "note": "Przerwa: 1-2 min · RPE: 8-10",
+          "muscle": "abdominals",
+          "dbName": "Plank",
+          "mode": "time"
+        },
+        {
+          "name": "Brzuszki z sięganiem",
+          "video": "https://youtu.be/I1V3smZMMkc",
+          "sets": 4,
+          "reps": "15",
+          "rest": 90,
+          "note": "Przerwa: 1-2 min · RPE: 8-10",
+          "muscle": "abdominals",
+          "dbName": "Crunches"
+        },
+        {
+          "name": "Wspięcia na palce przy ścianie",
+          "video": "https://youtu.be/d653h1kVRrE",
+          "sets": 3,
+          "reps": "20",
+          "rest": 90,
+          "note": "Tempo: 2101 · Przerwa: 1-2 min · RPE: 8-10",
+          "muscle": "calves",
+          "dbName": "Standing Calf Raises"
+        }
+      ]
+    },
+    {
+      "name": "Trening B",
+      "items": [
+        {
+          "name": "Rozgrzewka cardio: rowerek / wioślarz / bieżnia / skakanka",
+          "sets": 1,
+          "reps": "300",
+          "rest": 0,
+          "note": "Rozgrzewka (przed treningiem): wybierz jedną z form, 5 minut",
+          "mode": "time"
+        },
+        {
+          "name": "Wykrok z uginaniem nogi zakrocznej",
+          "video": "https://youtu.be/2diov0xIYHI",
+          "sets": 1,
+          "reps": "8 na stronę",
+          "rest": 0,
+          "note": "Rozgrzewka (przed treningiem)"
+        },
+        {
+          "name": "Skłony boczne w siadzie bocznym",
+          "video": "https://youtu.be/OvDkNO2wiAw",
+          "sets": 1,
+          "reps": "15 na stronę",
+          "rest": 0,
+          "note": "Rozgrzewka (przed treningiem)"
+        },
+        {
+          "name": "Wydłużanie boku w siadzie bocznym",
+          "video": "https://youtu.be/zSRpraCw2J0",
+          "sets": 2,
+          "reps": "10 na stronę",
+          "rest": 0,
+          "note": "Rozgrzewka (przed treningiem)"
+        },
+        {
+          "name": "Skręty tułowia w wykroku wersja trudniejsza",
+          "video": "https://youtu.be/HD66YzG5jUw",
+          "sets": 1,
+          "reps": "10 na stronę",
+          "rest": 0,
+          "note": "Rozgrzewka (przed treningiem)"
+        },
+        {
+          "name": "Open book",
+          "video": "https://youtu.be/xHXXnQIanTE",
+          "sets": 2,
+          "reps": "15 na stronę",
+          "rest": 0,
+          "note": "Rozgrzewka (przed treningiem)"
+        },
+        {
+          "name": "Wykrok w miejscu",
+          "video": "https://youtu.be/djMfI2YrSz4",
+          "sets": 4,
+          "reps": "12 na nogę",
+          "rest": 150,
+          "note": "Tempo: 2001 · Przerwa: 2-3 min · RPE: 8-10",
+          "muscle": "quadriceps",
+          "dbName": "Split Squat with Dumbbells"
+        },
+        {
+          "name": "Isohold na dwójkę",
+          "video": "https://youtu.be/mV1ALZlJO6I",
+          "sets": 4,
+          "reps": "60",
+          "rest": 90,
+          "note": "Przerwa: 1-2 min · RPE: 8-10",
+          "muscle": "hamstrings",
+          "mode": "time"
+        },
+        {
+          "name": "Wiosłowanie podchwytem",
+          "video": "https://youtu.be/IOK3XfXUkn4",
+          "sets": 4,
+          "reps": "12",
+          "rest": 240,
+          "note": "Tempo: 2100 · Przerwa: 3-5 min · RPE: 8-10",
+          "muscle": "lats",
+          "dbName": "Reverse Grip Bent-Over Rows"
+        },
+        {
+          "name": "Wyciskanie sztangi na ławce płaskiej",
+          "video": "https://youtu.be/Zv7yZSYPzlE",
+          "sets": 4,
+          "reps": "10",
+          "rest": 240,
+          "note": "Numer maszyny: 12, 16 · Tempo: 3001 · Przerwa: 3-5 min · RPE: 8-10",
+          "muscle": "chest",
+          "dbName": "Barbell Bench Press - Medium Grip"
+        },
+        {
+          "name": "Wyciskanie jednorącz w klęku",
+          "video": "https://youtu.be/mt2n4CURle4",
+          "sets": 3,
+          "reps": "10 na rękę",
+          "rest": 150,
+          "note": "Tempo: 2101 · Przerwa: 2-3 min · RPE: 8-10"
+        },
+        {
+          "name": "Wznosy bokiem na hantlach",
+          "video": "https://youtu.be/2M1HOz8b7ac",
+          "sets": 3,
+          "reps": "10",
+          "rest": 150,
+          "note": "Tempo: 2100 · Przerwa: 2-3 min · RPE: 8-10",
+          "muscle": "shoulders",
+          "dbName": "Side Lateral Raise"
+        },
+        {
+          "name": "Uginanie przedramion z hantlami chwytem neutralnym",
+          "video": "https://youtu.be/5H5oZlKqANE",
+          "sets": 3,
+          "reps": "15",
+          "rest": 150,
+          "note": "Tempo: 2100 · Przerwa: 2-3 min · RPE: 8-10",
+          "muscle": "biceps",
+          "dbName": "Hammer Curls"
+        },
+        {
+          "name": "Skull Crusher na hantlach",
+          "video": "https://youtu.be/6T4qIT4poQk",
+          "sets": 3,
+          "reps": "10",
+          "rest": 150,
+          "note": "Tempo: 2001 · Przerwa: 2-3 min · RPE: 8-10",
+          "muscle": "triceps",
+          "dbName": "Lying Dumbbell Tricep Extension"
+        },
+        {
+          "name": "Zegar na brzuch",
+          "video": "https://youtu.be/D4DMNkYDdcs",
+          "sets": 4,
+          "reps": "10",
+          "rest": 90,
+          "note": "Czas: 10 sekund na każdą stronę · Przerwa: 1-2 min · RPE: 8-10",
+          "muscle": "abdominals",
+          "mode": "time"
+        },
+        {
+          "name": "Wspięcia na palce przy ścianie",
+          "video": "https://youtu.be/d653h1kVRrE",
+          "sets": 4,
+          "reps": "20",
+          "rest": 90,
+          "note": "Tempo: 2101 · Przerwa: 1-2 min · RPE: 8-10",
+          "muscle": "calves",
+          "dbName": "Standing Calf Raises"
+        }
+      ]
+    }
+  ]
+}

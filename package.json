@@ -1,0 +1,16 @@
+{
+  "name": "trening-app",
+  "version": "2.0.0",
+  "description": "Aplikacja treningowa dla trenerów i podopiecznych (Node.js, SQLite, bez zależności npm)",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "fetch": "node server.js --fetch-only",
+    "prefetch-images": "node server.js --prefetch-images",
+    "backup": "node server.js --backup"
+  },
+  "engines": {
+    "node": ">=22.13"
+  },
+  "license": "MIT"
+}
