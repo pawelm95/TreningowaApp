@@ -557,27 +557,48 @@ function setDone(ei, si, v) {
   if (chip) chip.classList.toggle('ok', en.sets.every((x) => x.done));
   if (v && en.rest > 0) setTimeout(() => { if (WK) startRest(en.rest); }, 1200);
 }
-// dźwięk timera (WebAudio; AudioContext trzeba odblokować dotknięciem – robi to pierwszy tap w aplikacji)
-let actx = null;
+// dźwięk timera (WebAudio). iPhone: dźwięk odblokowuje dopiero dotknięcie, a telefon, blokada ekranu lub film
+// potrafią go przerwać (stan „interrupted”), więc przy każdym dotknięciu sprawdzamy, czy nadal działa.
+let actx = null, audioChk = null; // audioChk: ostatnia kontrola { at, time, ok }
 const soundOn = () => { try { return localStorage.getItem('mute') !== '1'; } catch { return true; } };
+const soundLoud = () => { try { return localStorage.getItem('soundLoud') === '1'; } catch { return false; } };
+const hasAudioSession = () => 'audioSession' in navigator; // Safari na iPhonie
+// transient: gra razem z muzyką, ale milknie w trybie cichym; playback: słychać też w trybie cichym, ale zatrzymuje muzykę
+function setAudioSession() {
+  try { if (hasAudioSession()) navigator.audioSession.type = soundOn() && soundLoud() ? 'playback' : 'transient'; } catch { /* starszy system */ }
+}
 function unlockAudio() {
+  if (!soundOn()) return;
   try {
-    actx = actx || new (window.AudioContext || window.webkitAudioContext)();
-    if (actx.state === 'suspended') actx.resume();
+    const now = Date.now();
+    // od ponad sekundy nie wznawia się albo „działa”, ale jego zegar stoi: tworzymy dźwięk od nowa
+    if (actx && audioChk && now - audioChk.at > 1000) {
+      const stuck = actx.state === 'running' ? audioChk.ok && actx.currentTime === audioChk.time : !audioChk.ok;
+      if (stuck) { actx.close().catch(() => {}); actx = null; }
+    }
+    if (!actx) { setAudioSession(); actx = new (window.AudioContext || window.webkitAudioContext)(); audioChk = null; }
+    const ok = actx.state === 'running';
+    if (!ok) actx.resume().catch(() => {});
+    if (!audioChk || audioChk.ok !== ok || (ok && now - audioChk.at > 1000)) audioChk = { at: now, time: actx.currentTime, ok };
   } catch { /* brak audio */ }
 }
-document.addEventListener('pointerdown', unlockAudio, { passive: true });
 document.addEventListener('touchend', unlockAudio, { passive: true });
+document.addEventListener('click', unlockAudio, true);
+document.addEventListener('visibilitychange', () => { if (!document.hidden && soundOn() && actx && actx.state !== 'running') actx.resume().catch(() => {}); });
 function beep(n = 3, hi = false) {
   if (!actx || !soundOn()) return;
-  if (actx.state === 'suspended') actx.resume();
-  const t0 = actx.currentTime + 0.02;
-  for (let i = 0; i < n; i++) {
-    const o = actx.createOscillator(), g = actx.createGain(), t = t0 + i * 0.28;
-    o.type = 'sine'; o.frequency.value = hi && i === n - 1 ? 1175 : 880;
-    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.6, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.22);
-    o.connect(g); g.connect(actx.destination); o.start(t); o.stop(t + 0.25);
-  }
+  const ctx = actx, asked = Date.now();
+  const play = () => {
+    if (Date.now() - asked > 1500) return; // wznowione za późno, sygnał byłby mylący
+    const t0 = ctx.currentTime + 0.02;
+    for (let i = 0; i < n; i++) {
+      const o = ctx.createOscillator(), g = ctx.createGain(), t = t0 + i * 0.28;
+      o.type = 'square'; o.frequency.value = hi && i === n - 1 ? 1175 : 880; // square: przebija się przez muzykę
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.6, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.22);
+      o.connect(g); g.connect(ctx.destination); o.start(t); o.stop(t + 0.25);
+    }
+  };
+  if (ctx.state === 'running') play(); else ctx.resume().then(play).catch(() => {});
 }
 let restT = null;
 function startRest(sec, label = 'Przerwa', onEnd = null) {
@@ -611,6 +632,9 @@ PAGES.profile = async () => `<h1>Konto</h1>
   <label>Powtórz nowe hasło</label><input name="new2" type="password" autocomplete="new-password" minlength="8" required>
   <div class="err" id="formErr"></div><button class="btn sec" type="submit">Zmień hasło</button></form>
   <button class="btn sec" data-act="toggleSound">${soundOn() ? '🔔 Dźwięk stopera: włączony' : '🔕 Dźwięk stopera: wyłączony'}</button>
+  ${soundOn() ? `<button class="btn sec" data-act="testSound">▶ Sprawdź dźwięk</button>
+  ${hasAudioSession() ? `<button class="btn sec" data-act="toggleLoud">${soundLoud() ? '📢 Tryb: także przy wyciszonym telefonie' : '🎵 Tryb: razem z muzyką'}</button>
+  <p class="muted sm">${soundLoud() ? 'Słychać też w trybie cichym iPhone’a, ale muzyka z innej aplikacji może się zatrzymać.' : 'Muzyka gra dalej. Nie słychać sygnału? Wyłącz tryb cichy w iPhonie (przełącznik z boku lub dzwonek w Centrum sterowania).'}</p>` : ''}` : ''}
   <button class="btn danger" data-act="logout">Wyloguj</button>`;
 
 // ====== Akcje (kliknięcia) ======
@@ -852,7 +876,9 @@ const A = {
     if (!d) { A.finish(); return; }
     if (confirm(`Zakończyć trening teraz? Zapisanych zostanie ${d} z ${t} serii (tylko te z ✓).`)) A.finish();
   },
-  toggleSound() { try { localStorage.setItem('mute', soundOn() ? '1' : '0'); } catch { /* ignore */ } unlockAudio(); if (soundOn()) beep(2, true); render(); },
+  toggleSound() { try { localStorage.setItem('mute', soundOn() ? '1' : '0'); } catch { /* ignore */ } setAudioSession(); unlockAudio(); beep(2, true); render(); },
+  toggleLoud() { try { localStorage.setItem('soundLoud', soundLoud() ? '0' : '1'); } catch { /* ignore */ } setAudioSession(); unlockAudio(); beep(2, true); render(); },
+  testSound() { unlockAudio(); beep(3, true); },
   feel(el) { const t = $('#wkComment'); if (t) WK.comment = t.value; const v = Number(el.dataset.v); WK.feel = WK.feel === v ? 0 : v; saveWK(); $('#app').innerHTML = viewRunner(); },
   async sendMsg(el) {
     try { await api('PUT', `/api/users/${el.dataset.id}/message`, { text: $('#coachTxt').value }); toast($('#coachTxt').value.trim() ? 'Wiadomość zapisana' : 'Wiadomość usunięta'); } catch (e) { toast(e.message); }
