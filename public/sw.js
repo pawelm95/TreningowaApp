@@ -1,6 +1,6 @@
 'use strict';
 // Service worker: powłoka aplikacji i zdjęcia ćwiczeń w cache, dane (/api) zawsze z sieci.
-const SHELL = 'trening-shell-v6';
+const SHELL = 'trening-shell-v7';
 const IMGS = 'trening-img-v1';
 const FILES = ['/', '/app.js', '/style.css', '/manifest.webmanifest', '/icon.svg'];
 

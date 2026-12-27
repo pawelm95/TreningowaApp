@@ -555,7 +555,7 @@ function setDone(ei, si, v) {
   if (bar) bar.style.width = (t ? Math.round((d / t) * 100) : 0) + '%';
   const chip = document.querySelectorAll('.cp')[ei];
   if (chip) chip.classList.toggle('ok', en.sets.every((x) => x.done));
-  if (v && en.rest > 0) setTimeout(() => startRest(en.rest), 1200);
+  if (v && en.rest > 0) setTimeout(() => { if (WK) startRest(en.rest); }, 1200);
 }
 // dźwięk timera (WebAudio; AudioContext trzeba odblokować dotknięciem – robi to pierwszy tap w aplikacji)
 let actx = null;
