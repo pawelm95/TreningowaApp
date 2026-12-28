@@ -622,29 +622,34 @@ function unlockAudio() {
 document.addEventListener('touchend', unlockAudio, { passive: true });
 document.addEventListener('click', unlockAudio, true);
 document.addEventListener('visibilitychange', () => { if (!document.hidden && soundOn() && actx && actx.state !== 'running') actx.resume().catch(() => {}); });
-// Fala prostokątna przebija się przez muzykę. tick = krótki, wysoki sygnał odliczania,
-// end = koniec przerwy lub serii: niższy, do wyboru. Nuty: [start, długość, częstotliwości]
-const END_SOUNDS = {
-  low: ['Trzy niskie sygnały', [[0, 0.3, [1100]], [0.42, 0.3, [1100]], [0.84, 0.3, [1100]]]],
-  long: ['Jeden długi sygnał', [[0, 1, [1250]]]],
-  rise: ['Dwa tony w górę', [[0, 0.22, [900]], [0.22, 0.4, [1350]], [0.8, 0.22, [900]], [1.02, 0.4, [1350]]]],
-};
-const endSound = () => { try { const v = localStorage.getItem('endSound'); return Object.hasOwn(END_SOUNDS, v) ? v : 'low'; } catch { return 'low'; } };
+// tick = krótki, wysoki sygnał odliczania (fala prostokątna przebija się przez muzykę), end = gong na koniec przerwy lub serii.
+// Gong to same harmoniczne tonu 196 Hz, dlatego brzmi czysto: [częstotliwość, głośność, czas zaniku w s]
+const GONG = [[196, 0.6, 2], [392, 1, 1.8], [588, 0.45, 1.3], [784, 0.4, 1], [1176, 0.2, 0.6]];
+const GONG_GAIN = 0.45; // suma składowych nie przekracza 1, więc dźwięk nie jest przesterowany
+const END_SOUNDS = { gong: ['Gong', 1], high: ['Gong wyższy', 1.5] }; // nazwa, mnożnik częstotliwości
+const endSound = () => { try { const v = localStorage.getItem('endSound'); return Object.hasOwn(END_SOUNDS, v) ? v : 'gong'; } catch { return 'gong'; } };
 function beep(kind) {
   if (!actx || !soundOn()) return;
   const ctx = actx, asked = Date.now(), vol = (soundVol() / 100) ** 2;
-  const tone = (t, len, freqs) => {
+  const tone = (t, len, freq) => {
     const o = ctx.createOscillator(), g = ctx.createGain();
-    o.type = 'square';
-    for (let i = 0; i * 0.045 < len; i++) o.frequency.setValueAtTime(freqs[i % freqs.length], t + i * 0.045);
+    o.type = 'square'; o.frequency.value = freq;
     g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + 0.005); g.gain.setValueAtTime(vol, t + len - 0.02); g.gain.linearRampToValueAtTime(0, t + len);
     o.connect(g); g.connect(ctx.destination); o.start(t); o.stop(t + len + 0.02);
+  };
+  const gong = (t, mul) => {
+    for (const [f, a, len] of GONG) {
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.frequency.value = f * mul;
+      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(a * vol * GONG_GAIN, t + 0.004); g.gain.exponentialRampToValueAtTime(a * vol * GONG_GAIN * 0.001, t + len);
+      o.connect(g); g.connect(ctx.destination); o.start(t); o.stop(t + len);
+    }
   };
   const play = () => {
     if (Date.now() - asked > 1500) return; // wznowione za późno, sygnał byłby mylący
     const t0 = ctx.currentTime + 0.02;
-    if (kind === 'tick') tone(t0, 0.16, [2100]);
-    else for (const [at, len, freqs] of END_SOUNDS[endSound()][1]) tone(t0 + at, len, freqs);
+    if (kind === 'tick') tone(t0, 0.16, 2100);
+    else gong(t0, END_SOUNDS[endSound()][1]);
   };
   if (ctx.state === 'running') play(); else ctx.resume().then(play).catch(() => {});
 }
