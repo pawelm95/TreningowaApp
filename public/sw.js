@@ -1,6 +1,6 @@
 'use strict';
 // Service worker: powłoka aplikacji i zdjęcia ćwiczeń w cache, dane (/api) zawsze z sieci.
-const SHELL = 'trening-shell-v7';
+const SHELL = 'trening-shell-v14';
 const IMGS = 'trening-img-v1';
 const FILES = ['/', '/app.js', '/style.css', '/manifest.webmanifest', '/icon.svg'];
 
@@ -19,7 +19,7 @@ self.addEventListener('activate', (e) => {
 self.addEventListener('fetch', (e) => {
   const req = e.request;
   const url = new URL(req.url);
-  if (req.method !== 'GET' || url.origin !== location.origin || url.pathname.startsWith('/api/') || url.pathname === '/healthz') return;
+  if (req.method !== 'GET' || url.origin !== location.origin || url.pathname.startsWith('/api/') || url.pathname === '/healthz' || url.pathname === '/awake.mp4') return;
 
   if (url.pathname.startsWith('/img/')) { // zdjęcia: najpierw cache
     e.respondWith(caches.open(IMGS).then(async (c) => {

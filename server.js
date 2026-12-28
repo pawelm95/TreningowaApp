@@ -53,7 +53,7 @@ const FALLBACK = [
 const MIME = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
   '.json': 'application/json; charset=utf-8', '.webmanifest': 'application/manifest+json; charset=utf-8',
-  '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp', '.ico': 'image/x-icon',
+  '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp', '.ico': 'image/x-icon', '.mp4': 'video/mp4',
 };
 
 // ---------- Baza danych i pomocnicze ----------
@@ -359,6 +359,16 @@ function serveStatic(req, res, pathname) {
   if (!f) return send(res, 404, 'Nie znaleziono', secHeaders(req));
   const h = { 'content-type': f.type, 'cache-control': 'no-cache', etag: f.etag, vary: 'accept-encoding', ...secHeaders(req) };
   if (req.headers['if-none-match'] === f.etag) return send(res, 304, '', h);
+  if (pathname.endsWith('.mp4')) { // Safari odtwarza wideo tylko z serwera, który obsługuje zakresy bajtów
+    h['accept-ranges'] = 'bytes';
+    const m = /^bytes=(\d+)-(\d*)$/.exec(req.headers.range || '');
+    if (m) {
+      const from = Number(m[1]), to = Math.min(m[2] ? Number(m[2]) : Infinity, f.buf.length - 1);
+      if (from > to) return send(res, 416, '', { ...h, 'content-range': `bytes */${f.buf.length}` });
+      const part = f.buf.subarray(from, to + 1);
+      return send(res, 206, req.method === 'HEAD' ? '' : part, { ...h, 'content-range': `bytes ${from}-${to}/${f.buf.length}`, 'content-length': part.length });
+    }
+  }
   const gz = f.gz && /\bgzip\b/.test(req.headers['accept-encoding'] || '');
   if (gz) h['content-encoding'] = 'gzip';
   send(res, 200, req.method === 'HEAD' ? '' : gz ? f.gz : f.buf, h);

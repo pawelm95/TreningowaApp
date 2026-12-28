@@ -116,8 +116,14 @@ ol.steps li { margin: 6px 0; }
 .logo { width: 76px; height: 76px; margin: 0 auto 8px; border-radius: 22px; background: linear-gradient(135deg, var(--accent), var(--accent2)); display: grid; place-items: center; font-size: 38px; }
 
 /* Ekran treningu */
-.rhead { display: flex; justify-content: space-between; align-items: center; }
-.rhead b { font-size: 18px; display: block; }
+.rhead { position: sticky; top: 0; z-index: 20; background: var(--bg); border-bottom: 1px solid var(--line); margin: calc(-14px - env(safe-area-inset-top)) -14px 8px; padding: calc(6px + env(safe-area-inset-top)) 14px 8px; }
+.rtop { display: flex; align-items: center; gap: 8px; height: 40px; }
+.rtop b { flex: 1; min-width: 0; font-size: 19px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rtop button { min-height: 40px; padding: 0 4px; }
+.rsub { height: 46px; line-height: 46px; font-size: 14px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rhead .progress { margin: 6px 0 0; }
+.awake { position: fixed; top: 0; left: 0; width: 1px; height: 1px; opacity: .01; pointer-events: none; }
+input[type=range] { padding: 0; border: 0; background: transparent; accent-color: var(--accent); }
 .timer { font-variant-numeric: tabular-nums; font-size: 22px; font-weight: 700; color: var(--accent); }
 .progress { height: 8px; background: var(--card2); border-radius: 99px; overflow: hidden; margin: 10px 0; }
 .progress i { display: block; height: 100%; background: linear-gradient(90deg, var(--accent), var(--accent2)); border-radius: 99px; transition: width .25s; }
@@ -146,6 +152,9 @@ ol.steps li { margin: 6px 0; }
 
 /* Przerwa, komunikaty, nawigacja */
 .rest { position: fixed; left: 12px; right: 12px; bottom: calc(var(--nav) + 10px + env(safe-area-inset-bottom)); max-width: 736px; margin: 0 auto; background: #3a2412; color: var(--accent); border: 1px solid var(--accent); border-radius: 16px; padding: 6px 8px 6px 16px; display: flex; justify-content: space-between; align-items: center; z-index: 40; font-weight: 700; font-size: 18px; }
+/* w trakcie treningu odliczanie jest w nagłówku na górze, w miejscu wiersza .rsub */
+body:has(.rhead) .rest { top: calc(46px + env(safe-area-inset-top)); bottom: auto; height: 46px; padding: 0 6px 0 14px; font-size: 22px; font-variant-numeric: tabular-nums; }
+body:has(.rhead) .rest button { min-height: 40px; }
 .rest[hidden], .toast[hidden], #nav[hidden] { display: none; }
 .toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(var(--nav) + 76px + env(safe-area-inset-bottom)); background: #fff; color: #111; padding: 10px 16px; border-radius: 99px; z-index: 80; font-size: 14px; max-width: 90vw; box-shadow: 0 6px 24px rgba(0,0,0,.4); }
 nav { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; display: grid; grid-template-columns: repeat(var(--cols, 4), 1fr); background: #12151b; border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); }
