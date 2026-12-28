@@ -680,9 +680,28 @@ function beep(kind) {
 // próba: takie samo odliczanie jak w treningu (3, 2, 1, koniec)
 let testT = [];
 function startTest() { testT.forEach(clearTimeout); beep('tick'); testT = [setTimeout(() => beep('tick'), 1000), setTimeout(() => beep('tick'), 2000), setTimeout(() => beep('end'), 3000)]; }
-let restT = null;
+const autoOn = () => { try { return localStorage.getItem('autoNext') === '1'; } catch { return false; } };
+function runSet(ei, si) { // odliczanie serii na czas; po końcu seria sama się zaznacza
+  const sec = toSecs(WK.entries[ei].sets[si].reps);
+  if (!sec) return false;
+  keepAwake();
+  startRest(sec, 'Seria', () => { if (WK && WK.entries[ei] && WK.entries[ei].sets[si] && !WK.entries[ei].sets[si].done) setDone(ei, si, true); });
+  return true;
+}
+// po przerwie: następna niezrobiona seria na ekranie, a gdy ćwiczenie jest gotowe, to w kolejnym niedokończonym
+function autoNext() {
+  if (!autoOn() || !WK) return false;
+  const todo = (en) => en.sets.findIndex((x) => !x.done);
+  let ei = WK.cur;
+  while (ei < WK.entries.length && todo(WK.entries[ei]) < 0) ei++;
+  const en = WK.entries[ei];
+  if (!en || en.mode !== 'time' || !runSet(ei, todo(en))) return false;
+  if (ei !== WK.cur) { WK.cur = ei; saveWK(); if (inWorkout() && $('.rhead')) { $('#app').innerHTML = viewRunner(); scrollTo(0, 0); } }
+  return true;
+}
+let restT = null, hideT = null;
 function startRest(sec, label = 'Przerwa', onEnd = null) {
-  clearInterval(restT);
+  clearInterval(restT); clearTimeout(hideT);
   const end = Date.now() + sec * 1000, box = $('#rest'), txt = $('#restText');
   box.hidden = false;
   let lastLeft = null;
@@ -695,7 +714,8 @@ function startRest(sec, label = 'Przerwa', onEnd = null) {
       beep('end');
       if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
       if (onEnd) { onEnd(); return; }
-      setTimeout(() => { box.hidden = true; }, 3500);
+      if (Date.now() - end < 5000 && autoNext()) return; // po dłuższej blokadzie telefonu nie startujemy znienacka
+      hideT = setTimeout(() => { box.hidden = true; }, 3500);
       return;
     }
     txt.textContent = `${label} ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
@@ -709,6 +729,7 @@ const soundBody = () => `<button class="btn sec" data-act="toggleSound">${soundO
   <button class="btn sec" data-act="testSound">▶ Sprawdź dźwięk</button>
   ${hasAudioSession() ? `<button class="btn sec" data-act="toggleLoud">${soundLoud() ? '📢 Tryb: także przy wyciszonym telefonie' : '🎵 Tryb: razem z muzyką'}</button>
   <p class="muted sm">${soundLoud() ? 'Słychać też w trybie cichym iPhone’a, ale muzyka z innej aplikacji może się zatrzymać.' : 'Nie słychać sygnału? Wyłącz tryb cichy w iPhonie (przełącznik z boku lub dzwonek w Centrum sterowania).'}</p>` : ''}` : ''}
+  <button class="btn sec" data-act="toggleAuto">${autoOn() ? '⏩ Po przerwie: ćwiczenie na czas startuje samo' : '✋ Po przerwie: ćwiczenie na czas start przyciskiem ▶'}</button>
   <button class="btn sec" data-act="toggleAwake">${awakeOn() ? '☀️ Ekran podczas treningu: nie wygaszaj' : '🌙 Ekran podczas treningu: wygaszaj normalnie'}</button>`;
 const soundSettings = () => `<div class="sndset">${soundBody()}</div>`;
 const refreshSound = () => document.querySelectorAll('.sndset').forEach((el) => { el.innerHTML = soundBody(); });
@@ -934,8 +955,7 @@ const A = {
   setTimer(el) {
     const row = el.closest('.set'), ei = +row.dataset.e, si = +row.dataset.s, s = WK.entries[ei].sets[si], sec = toSecs(s.reps);
     if (!sec) { toast('Wpisz czas w sekundach'); return; }
-    keepAwake();
-    startRest(sec, 'Seria', () => { if (WK && WK.entries[ei] && !WK.entries[ei].sets[si].done) setDone(ei, si, true); });
+    runSet(ei, si);
   },
   addSet() {
     const en = WK.entries[WK.cur], last = en.sets[en.sets.length - 1] || { reps: '10', weight: 0 };
@@ -967,6 +987,7 @@ const A = {
   toggleSound() { try { localStorage.setItem('mute', soundOn() ? '1' : '0'); } catch { /* ignore */ } setAudioSession(); unlockAudio(); beep('end'); refreshSound(); },
   toggleLoud() { try { localStorage.setItem('soundLoud', soundLoud() ? '0' : '1'); } catch { /* ignore */ } setAudioSession(); unlockAudio(); beep('end'); refreshSound(); },
   testSound() { unlockAudio(); startTest(); },
+  toggleAuto() { try { localStorage.setItem('autoNext', autoOn() ? '0' : '1'); } catch { /* ignore */ } refreshSound(); },
   toggleAwake() { try { localStorage.setItem('sleepOk', awakeOn() ? '1' : '0'); } catch { /* ignore */ } if (awakeOn()) keepAwake(); else releaseAwake(); refreshSound(); },
   feel(el) { const t = $('#wkComment'); if (t) WK.comment = t.value; const v = Number(el.dataset.v); WK.feel = WK.feel === v ? 0 : v; saveWK(); $('#app').innerHTML = viewRunner(); },
   async sendMsg(el) {
