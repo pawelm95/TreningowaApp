@@ -622,8 +622,14 @@ function unlockAudio() {
 document.addEventListener('touchend', unlockAudio, { passive: true });
 document.addEventListener('click', unlockAudio, true);
 document.addEventListener('visibilitychange', () => { if (!document.hidden && soundOn() && actx && actx.state !== 'running') actx.resume().catch(() => {}); });
-// Sygnały są wysokie i ostre (fala prostokątna, 2–3 kHz), bo tam głośnik telefonu i ucho są najczulsze: przebijają się przez muzykę.
-// tick = krótki sygnał odliczania, end = koniec przerwy lub serii (trzy dwutonowe gwizdki)
+// Fala prostokątna przebija się przez muzykę. tick = krótki, wysoki sygnał odliczania,
+// end = koniec przerwy lub serii: niższy, do wyboru. Nuty: [start, długość, częstotliwości]
+const END_SOUNDS = {
+  low: ['Trzy niskie sygnały', [[0, 0.3, [1100]], [0.42, 0.3, [1100]], [0.84, 0.3, [1100]]]],
+  long: ['Jeden długi sygnał', [[0, 1, [1250]]]],
+  rise: ['Dwa tony w górę', [[0, 0.22, [900]], [0.22, 0.4, [1350]], [0.8, 0.22, [900]], [1.02, 0.4, [1350]]]],
+};
+const endSound = () => { try { const v = localStorage.getItem('endSound'); return Object.hasOwn(END_SOUNDS, v) ? v : 'low'; } catch { return 'low'; } };
 function beep(kind) {
   if (!actx || !soundOn()) return;
   const ctx = actx, asked = Date.now(), vol = (soundVol() / 100) ** 2;
@@ -638,7 +644,7 @@ function beep(kind) {
     if (Date.now() - asked > 1500) return; // wznowione za późno, sygnał byłby mylący
     const t0 = ctx.currentTime + 0.02;
     if (kind === 'tick') tone(t0, 0.16, [2100]);
-    else for (let i = 0; i < 3; i++) tone(t0 + i * 0.42, 0.34, [2300, 3000]);
+    else for (const [at, len, freqs] of END_SOUNDS[endSound()][1]) tone(t0 + at, len, freqs);
   };
   if (ctx.state === 'running') play(); else ctx.resume().then(play).catch(() => {});
 }
@@ -671,6 +677,7 @@ function startRest(sec, label = 'Przerwa', onEnd = null) {
 
 const soundBody = () => `<button class="btn sec" data-act="toggleSound">${soundOn() ? '🔔 Dźwięk stopera: włączony' : '🔕 Dźwięk stopera: wyłączony'}</button>
   ${soundOn() ? `<label>Głośność sygnałów: <b id="volLbl">${soundVol()}%</b><input type="range" min="10" max="100" step="10" value="${soundVol()}" data-inp="soundVol" data-chg="soundVol"></label>
+  <label>Dźwięk na koniec odliczania<select data-chg="endSound">${Object.entries(END_SOUNDS).map(([k, [l]]) => `<option value="${k}" ${k === endSound() ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
   <button class="btn sec" data-act="testSound">▶ Sprawdź dźwięk</button>
   ${hasAudioSession() ? `<button class="btn sec" data-act="toggleLoud">${soundLoud() ? '📢 Tryb: także przy wyciszonym telefonie' : '🎵 Tryb: razem z muzyką'}</button>
   <p class="muted sm">${soundLoud() ? 'Słychać też w trybie cichym iPhone’a, ale muzyka z innej aplikacji może się zatrzymać.' : 'Nie słychać sygnału? Wyłącz tryb cichy w iPhonie (przełącznik z boku lub dzwonek w Centrum sterowania).'}</p>` : ''}` : ''}
@@ -952,6 +959,7 @@ function copyList(q) {
     .map((u) => `<button class="btn sec" data-act="copyTo" data-client="${u.id}">${esc(u.name)} <small>@${esc(u.username)}</small></button>`).join('') || '<p class="muted">Brak wyników.</p>';
 }
 const C = {
+  endSound(el) { try { localStorage.setItem('endSound', el.value); } catch { /* ignore */ } unlockAudio(); beep('end'); },
   soundVol() { unlockAudio(); beep('tick'); },
   planName(el) { PLAN.name = el.value.trim() || 'Plan'; savePlan(); },
   planInfo(el) { PLAN.data.info = el.value.trim(); savePlan(); },
