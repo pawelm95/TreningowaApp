@@ -622,12 +622,44 @@ function unlockAudio() {
 document.addEventListener('touchend', unlockAudio, { passive: true });
 document.addEventListener('click', unlockAudio, true);
 document.addEventListener('visibilitychange', () => { if (!document.hidden && soundOn() && actx && actx.state !== 'running') actx.resume().catch(() => {}); });
-// tick = krótki, wysoki sygnał odliczania (fala prostokątna przebija się przez muzykę), end = gong na koniec przerwy lub serii.
-// Gong to same harmoniczne tonu 196 Hz, dlatego brzmi czysto: [częstotliwość, głośność, czas zaniku w s]
-const GONG = [[196, 0.6, 2], [392, 1, 1.8], [588, 0.45, 1.3], [784, 0.4, 1], [1176, 0.2, 0.6]];
-const GONG_GAIN = 0.45; // suma składowych nie przekracza 1, więc dźwięk nie jest przesterowany
-const END_SOUNDS = { gong: ['Gong', 1], high: ['Gong wyższy', 1.5] }; // nazwa, mnożnik częstotliwości
-const endSound = () => { try { const v = localStorage.getItem('endSound'); return Object.hasOwn(END_SOUNDS, v) ? v : 'gong'; } catch { return 'gong'; } };
+// tick = krótki, wysoki sygnał odliczania (fala prostokątna przebija się przez muzykę), end = gong ringowy razy trzy.
+// Składowe uderzenia: [mnożnik 440 Hz, waga, czas zaniku w s]. Brzmienie wybrał właściciel aplikacji, więc nie zmieniaj wartości.
+const BELL = [[1, 1, 1.2], [1.52, 0.6, 0.96], [2.41, 0.6, 0.84], [3.18, 0.4, 0.6], [4.35, 0.3, 0.42], [5.6, 0.15, 0.24]];
+let bellFx = null; // wspólny tor gongu dla bieżącego AudioContext: suma → kompresor (+ lekki pogłos) → głośność
+function bellChain(ctx) {
+  if (bellFx && bellFx.ctx === ctx) return bellFx;
+  const noise = (ch, sec, shape) => {
+    const buf = ctx.createBuffer(ch, Math.round(sec * ctx.sampleRate), ctx.sampleRate);
+    for (let c = 0; c < ch; c++) { const d = buf.getChannelData(c); for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * shape(i / d.length); }
+    return buf;
+  };
+  const input = ctx.createGain(), dry = ctx.createGain(), wet = ctx.createGain(), rev = ctx.createConvolver(), comp = ctx.createDynamicsCompressor(), out = ctx.createGain();
+  dry.gain.value = 0.9; wet.gain.value = 0.1;
+  rev.buffer = noise(2, 1.8, (x) => (1 - x) ** 3);
+  input.connect(dry); dry.connect(comp); input.connect(rev); rev.connect(wet); wet.connect(comp); comp.connect(out); out.connect(ctx.destination);
+  bellFx = { ctx, input, out, hit: noise(1, 0.05, () => 1) };
+  return bellFx;
+}
+function bell(ctx, t0, vol) {
+  const fx = bellChain(ctx);
+  fx.out.gain.value = vol * 1.3; // szczyt za kompresorem to ok. 0,72, więc przy 100% wychodzi ok. 0,94: głośno, bez przesterowania
+  const env = (t, peak, len) => {
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(peak, t + 0.002); g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+    g.connect(fx.input); return g;
+  };
+  for (const t of [t0, t0 + 0.24, t0 + 0.48]) {
+    for (const [mul, w, len] of BELL) {
+      const o = ctx.createOscillator();
+      o.frequency.value = 440 * mul; o.connect(env(t, 1.1 * w / 3.05, len)); o.start(t); o.stop(t + len);
+    }
+    const n = ctx.createBufferSource(), f = ctx.createBiquadFilter();
+    n.buffer = fx.hit; f.type = 'bandpass'; f.frequency.value = 3000; f.Q.value = 0.8;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.5, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.04);
+    n.connect(f); f.connect(g); g.connect(fx.input); n.start(t); n.stop(t + 0.04);
+  }
+}
 function beep(kind) {
   if (!actx || !soundOn()) return;
   const ctx = actx, asked = Date.now(), vol = (soundVol() / 100) ** 2;
@@ -637,19 +669,11 @@ function beep(kind) {
     g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + 0.005); g.gain.setValueAtTime(vol, t + len - 0.02); g.gain.linearRampToValueAtTime(0, t + len);
     o.connect(g); g.connect(ctx.destination); o.start(t); o.stop(t + len + 0.02);
   };
-  const gong = (t, mul) => {
-    for (const [f, a, len] of GONG) {
-      const o = ctx.createOscillator(), g = ctx.createGain();
-      o.frequency.value = f * mul;
-      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(a * vol * GONG_GAIN, t + 0.004); g.gain.exponentialRampToValueAtTime(a * vol * GONG_GAIN * 0.001, t + len);
-      o.connect(g); g.connect(ctx.destination); o.start(t); o.stop(t + len);
-    }
-  };
   const play = () => {
     if (Date.now() - asked > 1500) return; // wznowione za późno, sygnał byłby mylący
     const t0 = ctx.currentTime + 0.02;
     if (kind === 'tick') tone(t0, 0.16, 2100);
-    else gong(t0, END_SOUNDS[endSound()][1]);
+    else bell(ctx, t0, vol);
   };
   if (ctx.state === 'running') play(); else ctx.resume().then(play).catch(() => {});
 }
@@ -682,7 +706,6 @@ function startRest(sec, label = 'Przerwa', onEnd = null) {
 
 const soundBody = () => `<button class="btn sec" data-act="toggleSound">${soundOn() ? '🔔 Dźwięk stopera: włączony' : '🔕 Dźwięk stopera: wyłączony'}</button>
   ${soundOn() ? `<label>Głośność sygnałów: <b id="volLbl">${soundVol()}%</b><input type="range" min="10" max="100" step="10" value="${soundVol()}" data-inp="soundVol" data-chg="soundVol"></label>
-  <label>Dźwięk na koniec odliczania<select data-chg="endSound">${Object.entries(END_SOUNDS).map(([k, [l]]) => `<option value="${k}" ${k === endSound() ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
   <button class="btn sec" data-act="testSound">▶ Sprawdź dźwięk</button>
   ${hasAudioSession() ? `<button class="btn sec" data-act="toggleLoud">${soundLoud() ? '📢 Tryb: także przy wyciszonym telefonie' : '🎵 Tryb: razem z muzyką'}</button>
   <p class="muted sm">${soundLoud() ? 'Słychać też w trybie cichym iPhone’a, ale muzyka z innej aplikacji może się zatrzymać.' : 'Nie słychać sygnału? Wyłącz tryb cichy w iPhonie (przełącznik z boku lub dzwonek w Centrum sterowania).'}</p>` : ''}` : ''}
@@ -964,7 +987,6 @@ function copyList(q) {
     .map((u) => `<button class="btn sec" data-act="copyTo" data-client="${u.id}">${esc(u.name)} <small>@${esc(u.username)}</small></button>`).join('') || '<p class="muted">Brak wyników.</p>';
 }
 const C = {
-  endSound(el) { try { localStorage.setItem('endSound', el.value); } catch { /* ignore */ } unlockAudio(); beep('end'); },
   soundVol() { unlockAudio(); beep('tick'); },
   planName(el) { PLAN.name = el.value.trim() || 'Plan'; savePlan(); },
   planInfo(el) { PLAN.data.info = el.value.trim(); savePlan(); },
