@@ -279,7 +279,7 @@ async function render() {
   }
   if (tok !== renderTok) return;
   app.innerHTML = html;
-  if (name === 'workout' && WK) keepAwake();
+  if (name === 'workout' && WK) keepAwake(); else releaseAwake();
 }
 window.addEventListener('hashchange', render);
 
@@ -502,11 +502,16 @@ const wkTotals = () => {
   WK.entries.forEach((en) => en.sets.forEach((s) => { t++; if (s.done) d++; }));
   return { t, d };
 };
+const wkSub = () => {
+  const en = WK.entries[WK.cur];
+  return `Ćwiczenie ${WK.cur + 1} z ${WK.entries.length} · serie ${en.sets.filter((x) => x.done).length}/${en.sets.length} · ${esc(WK.dayName)}`;
+};
 function viewRunner() {
   const en = WK.entries[WK.cur], ex = EXMAP.get(en.exId), { t, d } = wkTotals();
   const vid = videoOf(en.exId, en.video), id = ytId(vid), last = WK.cur === WK.entries.length - 1;
-  return `<div class="rhead"><div><b>${esc(WK.dayName)}</b><small>${esc(WK.planName)}</small></div><div class="timer" id="wkTimer">00:00</div></div>
-    <div class="progress"><i style="width:${t ? Math.round((d / t) * 100) : 0}%"></i></div>
+  return `<div class="rhead"><div class="rtop"><b>${esc(en.name)}</b><div class="timer" id="wkTimer">00:00</div><button class="ghost" data-act="sndModal" aria-label="Ustawienia dźwięku i ekranu">⚙️</button></div>
+      <div class="rsub" id="wkSub">${wkSub()}</div>
+      <div class="progress"><i style="width:${t ? Math.round((d / t) * 100) : 0}%"></i></div></div>
     <div class="chips">${WK.entries.map((e, i) => `<button class="cp ${i === WK.cur ? 'on' : ''} ${e.sets.every((s) => s.done) ? 'ok' : ''}" data-act="goEx" data-e="${i}">${i + 1}</button>`).join('')}</div>
     ${WK.info ? `<details class="card info"><summary>📌 Zalecenia trenera</summary><div class="infotxt">${linkify(WK.info)}</div></details>` : ''}
     <section class="card hero">
@@ -543,8 +548,37 @@ setInterval(() => {
   const t = $('#wkTimer');
   if (t && WK) { const s = Math.floor((Date.now() - WK.started) / 1000); t.textContent = `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; }
 }, 1000);
-let wake = null;
-async function keepAwake() { try { if ('wakeLock' in navigator && !wake) { wake = await navigator.wakeLock.request('screen'); wake.addEventListener('release', () => { wake = null; }); } } catch { /* niedostępne bez HTTPS */ } }
+// Niewygaszanie ekranu. Wake Lock działa tylko przez HTTPS; na iPhonie przez http zastępuje go niewidoczny,
+// bezgłośny film (musi mieć ścieżkę dźwiękową i nie może być wyciszony ani zapętlony atrybutem loop).
+let wake = null, wakeVid = null;
+const awakeOn = () => { try { return localStorage.getItem('sleepOk') !== '1'; } catch { return true; } };
+const inWorkout = () => !!WK && location.hash.startsWith('#/workout');
+async function keepAwake() {
+  if (!awakeOn() || !inWorkout()) return;
+  if ('wakeLock' in navigator) {
+    if (wake) return;
+    try {
+      const w = await navigator.wakeLock.request('screen');
+      if (wake || !awakeOn() || !inWorkout()) { w.release(); return; }
+      wake = w; w.addEventListener('release', () => { if (wake === w) wake = null; });
+    } catch { /* np. oszczędzanie baterii */ }
+    return;
+  }
+  if (!hasAudioSession() || $('#app iframe')) return; // bez audioSession film zatrzymałby muzykę; film z YouTube sam nie daje zgasnąć
+  if (!wakeVid) {
+    wakeVid = document.createElement('video');
+    wakeVid.className = 'awake'; wakeVid.playsInline = true; wakeVid.setAttribute('playsinline', ''); wakeVid.setAttribute('aria-hidden', 'true'); wakeVid.src = '/awake.mp4';
+    wakeVid.addEventListener('timeupdate', () => { if (wakeVid.currentTime > 50) wakeVid.currentTime = 1; });
+    document.body.append(wakeVid);
+  }
+  if (wakeVid.paused) { setAudioSession(); wakeVid.play().catch(() => { /* ruszy przy następnym dotknięciu */ }); }
+}
+function releaseAwake() {
+  if (wake) { wake.release(); wake = null; }
+  if (wakeVid) wakeVid.pause();
+}
+document.addEventListener('click', () => { keepAwake(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) keepAwake(); });
 
 function setDone(ei, si, v) {
   const en = WK.entries[ei], s = en.sets[si];
@@ -553,6 +587,8 @@ function setDone(ei, si, v) {
   if (row) row.classList.toggle('done', v);
   const { t, d } = wkTotals(), bar = $('.progress i');
   if (bar) bar.style.width = (t ? Math.round((d / t) * 100) : 0) + '%';
+  const sub = $('#wkSub');
+  if (sub) sub.innerHTML = wkSub();
   const chip = document.querySelectorAll('.cp')[ei];
   if (chip) chip.classList.toggle('ok', en.sets.every((x) => x.done));
   if (v && en.rest > 0) setTimeout(() => { if (WK) startRest(en.rest); }, 1200);
@@ -562,8 +598,9 @@ function setDone(ei, si, v) {
 let actx = null, audioChk = null; // audioChk: ostatnia kontrola { at, time, ok }
 const soundOn = () => { try { return localStorage.getItem('mute') !== '1'; } catch { return true; } };
 const soundLoud = () => { try { return localStorage.getItem('soundLoud') === '1'; } catch { return false; } };
+const soundVol = () => { try { const v = Number(localStorage.getItem('soundVol')); return v >= 10 && v <= 100 ? v : 100; } catch { return 100; } };
 const hasAudioSession = () => 'audioSession' in navigator; // Safari na iPhonie
-// transient: gra razem z muzyką, ale milknie w trybie cichym; playback: słychać też w trybie cichym, ale zatrzymuje muzykę
+// transient: ma grać razem z muzyką, ale milknie w trybie cichym; playback: słychać też w trybie cichym, ale zatrzymuje muzykę
 function setAudioSession() {
   try { if (hasAudioSession()) navigator.audioSession.type = soundOn() && soundLoud() ? 'playback' : 'transient'; } catch { /* starszy system */ }
 }
@@ -585,21 +622,29 @@ function unlockAudio() {
 document.addEventListener('touchend', unlockAudio, { passive: true });
 document.addEventListener('click', unlockAudio, true);
 document.addEventListener('visibilitychange', () => { if (!document.hidden && soundOn() && actx && actx.state !== 'running') actx.resume().catch(() => {}); });
-function beep(n = 3, hi = false) {
+// Sygnały są wysokie i ostre (fala prostokątna, 2–3 kHz), bo tam głośnik telefonu i ucho są najczulsze: przebijają się przez muzykę.
+// tick = krótki sygnał odliczania, end = koniec przerwy lub serii (trzy dwutonowe gwizdki)
+function beep(kind) {
   if (!actx || !soundOn()) return;
-  const ctx = actx, asked = Date.now();
+  const ctx = actx, asked = Date.now(), vol = (soundVol() / 100) ** 2;
+  const tone = (t, len, freqs) => {
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = 'square';
+    for (let i = 0; i * 0.045 < len; i++) o.frequency.setValueAtTime(freqs[i % freqs.length], t + i * 0.045);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + 0.005); g.gain.setValueAtTime(vol, t + len - 0.02); g.gain.linearRampToValueAtTime(0, t + len);
+    o.connect(g); g.connect(ctx.destination); o.start(t); o.stop(t + len + 0.02);
+  };
   const play = () => {
     if (Date.now() - asked > 1500) return; // wznowione za późno, sygnał byłby mylący
     const t0 = ctx.currentTime + 0.02;
-    for (let i = 0; i < n; i++) {
-      const o = ctx.createOscillator(), g = ctx.createGain(), t = t0 + i * 0.28;
-      o.type = 'square'; o.frequency.value = hi && i === n - 1 ? 1175 : 880; // square: przebija się przez muzykę
-      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.6, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.22);
-      o.connect(g); g.connect(ctx.destination); o.start(t); o.stop(t + 0.25);
-    }
+    if (kind === 'tick') tone(t0, 0.16, [2100]);
+    else for (let i = 0; i < 3; i++) tone(t0 + i * 0.42, 0.34, [2300, 3000]);
   };
   if (ctx.state === 'running') play(); else ctx.resume().then(play).catch(() => {});
 }
+// próba: takie samo odliczanie jak w treningu (3, 2, 1, koniec)
+let testT = [];
+function startTest() { testT.forEach(clearTimeout); beep('tick'); testT = [setTimeout(() => beep('tick'), 1000), setTimeout(() => beep('tick'), 2000), setTimeout(() => beep('end'), 3000)]; }
 let restT = null;
 function startRest(sec, label = 'Przerwa', onEnd = null) {
   clearInterval(restT);
@@ -608,11 +653,11 @@ function startRest(sec, label = 'Przerwa', onEnd = null) {
   let lastLeft = null;
   const tick = () => {
     const left = Math.ceil((end - Date.now()) / 1000);
-    if (onEnd && left > 0 && left <= 3 && left !== lastLeft) beep(1);
+    if (left > 0 && left <= 3 && left !== lastLeft) beep('tick');
     lastLeft = left;
     if (left <= 0) {
       clearInterval(restT); txt.textContent = onEnd ? 'Koniec serii!' : 'Koniec przerwy – do dzieła!';
-      beep(onEnd ? 3 : 2, true);
+      beep('end');
       if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
       if (onEnd) { onEnd(); return; }
       setTimeout(() => { box.hidden = true; }, 3500);
@@ -624,6 +669,15 @@ function startRest(sec, label = 'Przerwa', onEnd = null) {
 }
 
 
+const soundBody = () => `<button class="btn sec" data-act="toggleSound">${soundOn() ? '🔔 Dźwięk stopera: włączony' : '🔕 Dźwięk stopera: wyłączony'}</button>
+  ${soundOn() ? `<label>Głośność sygnałów: <b id="volLbl">${soundVol()}%</b><input type="range" min="10" max="100" step="10" value="${soundVol()}" data-inp="soundVol" data-chg="soundVol"></label>
+  <button class="btn sec" data-act="testSound">▶ Sprawdź dźwięk</button>
+  ${hasAudioSession() ? `<button class="btn sec" data-act="toggleLoud">${soundLoud() ? '📢 Tryb: także przy wyciszonym telefonie' : '🎵 Tryb: razem z muzyką'}</button>
+  <p class="muted sm">${soundLoud() ? 'Słychać też w trybie cichym iPhone’a, ale muzyka z innej aplikacji może się zatrzymać.' : 'Nie słychać sygnału? Wyłącz tryb cichy w iPhonie (przełącznik z boku lub dzwonek w Centrum sterowania).'}</p>` : ''}` : ''}
+  <button class="btn sec" data-act="toggleAwake">${awakeOn() ? '☀️ Ekran podczas treningu: nie wygaszaj' : '🌙 Ekran podczas treningu: wygaszaj normalnie'}</button>`;
+const soundSettings = () => `<div class="sndset">${soundBody()}</div>`;
+const refreshSound = () => document.querySelectorAll('.sndset').forEach((el) => { el.innerHTML = soundBody(); });
+
 PAGES.profile = async () => `<h1>Konto</h1>
   <div class="card user">${avatar(me, 'lg')}<div class="mt"><b>${esc(me.name)}</b><small>@${esc(me.username)} · ${ROLE_PL[me.role]}</small>${me.trainerName ? `<small>Trener: ${esc(me.trainerName)}</small>` : ''}</div></div>
   <h3>Zmiana hasła</h3>
@@ -631,10 +685,8 @@ PAGES.profile = async () => `<h1>Konto</h1>
   <label>Nowe hasło (min. 8 znaków)</label><input name="new1" type="password" autocomplete="new-password" minlength="8" required>
   <label>Powtórz nowe hasło</label><input name="new2" type="password" autocomplete="new-password" minlength="8" required>
   <div class="err" id="formErr"></div><button class="btn sec" type="submit">Zmień hasło</button></form>
-  <button class="btn sec" data-act="toggleSound">${soundOn() ? '🔔 Dźwięk stopera: włączony' : '🔕 Dźwięk stopera: wyłączony'}</button>
-  ${soundOn() ? `<button class="btn sec" data-act="testSound">▶ Sprawdź dźwięk</button>
-  ${hasAudioSession() ? `<button class="btn sec" data-act="toggleLoud">${soundLoud() ? '📢 Tryb: także przy wyciszonym telefonie' : '🎵 Tryb: razem z muzyką'}</button>
-  <p class="muted sm">${soundLoud() ? 'Słychać też w trybie cichym iPhone’a, ale muzyka z innej aplikacji może się zatrzymać.' : 'Muzyka gra dalej. Nie słychać sygnału? Wyłącz tryb cichy w iPhonie (przełącznik z boku lub dzwonek w Centrum sterowania).'}</p>` : ''}` : ''}
+  <h3>Dźwięk i ekran podczas treningu</h3>
+  <div class="card">${soundSettings()}</div>
   <button class="btn danger" data-act="logout">Wyloguj</button>`;
 
 // ====== Akcje (kliknięcia) ======
@@ -859,7 +911,7 @@ const A = {
   async finish() {
     const entries = WK.entries.map((en) => ({ exId: en.exId, name: en.name, mode: en.mode, sets: en.sets.filter((s) => s.done).map((s) => ({ reps: s.reps, weight: s.weight })) })).filter((en) => en.sets.length);
     if (!entries.length) {
-      if (confirm('Żadna seria nie jest zaznaczona. Zakończyć bez zapisu?')) { WK = null; saveWK(); A.skipRest(); navigate('#/plans'); }
+      if (confirm('Żadna seria nie jest zaznaczona. Zakończyć bez zapisu?')) { WK = null; saveWK(); A.skipRest(); releaseAwake(); navigate('#/plans'); }
       return;
     }
     let res;
@@ -867,7 +919,7 @@ const A = {
       const ta = $('#wkComment'); if (ta) WK.comment = ta.value;
       res = await api('POST', '/api/workouts', { planId: WK.planId, planName: WK.planName, dayName: WK.dayName, minutes: Math.max(1, Math.round((Date.now() - WK.started) / 60000)), entries, comment: WK.comment || '', feel: WK.feel || null });
     } catch (e) { toast('Nie zapisano treningu: ' + e.message + '. Spróbuj ponownie.'); return; }
-    WK = null; saveWK(); A.skipRest(); if (wake) { wake.release(); wake = null; }
+    WK = null; saveWK(); A.skipRest(); releaseAwake();
     toast('Trening zapisany 💪'); navigate('#/history');
     if (res.records && res.records.length) modal(`<h2>🏆 Nowy rekord!</h2>${res.records.map((r) => `<div class="card"><b>${esc(r.name)}</b><br>${r.mode === 'time' ? fmtT(r.secs) : `${r.kg} kg × ${esc(r.reps)}`} <small class="muted">(poprzednio ${r.mode === 'time' ? fmtT(r.prevSecs) : `${r.prevKg} kg × ${esc(r.prevReps)}`})</small></div>`).join('')}<button class="btn" data-act="closeModal">Super!</button>`);
   },
@@ -876,15 +928,17 @@ const A = {
     if (!d) { A.finish(); return; }
     if (confirm(`Zakończyć trening teraz? Zapisanych zostanie ${d} z ${t} serii (tylko te z ✓).`)) A.finish();
   },
-  toggleSound() { try { localStorage.setItem('mute', soundOn() ? '1' : '0'); } catch { /* ignore */ } setAudioSession(); unlockAudio(); beep(2, true); render(); },
-  toggleLoud() { try { localStorage.setItem('soundLoud', soundLoud() ? '0' : '1'); } catch { /* ignore */ } setAudioSession(); unlockAudio(); beep(2, true); render(); },
-  testSound() { unlockAudio(); beep(3, true); },
+  sndModal() { modal(`<h2>Dźwięk i ekran</h2>${soundSettings()}`); },
+  toggleSound() { try { localStorage.setItem('mute', soundOn() ? '1' : '0'); } catch { /* ignore */ } setAudioSession(); unlockAudio(); beep('end'); refreshSound(); },
+  toggleLoud() { try { localStorage.setItem('soundLoud', soundLoud() ? '0' : '1'); } catch { /* ignore */ } setAudioSession(); unlockAudio(); beep('end'); refreshSound(); },
+  testSound() { unlockAudio(); startTest(); },
+  toggleAwake() { try { localStorage.setItem('sleepOk', awakeOn() ? '1' : '0'); } catch { /* ignore */ } if (awakeOn()) keepAwake(); else releaseAwake(); refreshSound(); },
   feel(el) { const t = $('#wkComment'); if (t) WK.comment = t.value; const v = Number(el.dataset.v); WK.feel = WK.feel === v ? 0 : v; saveWK(); $('#app').innerHTML = viewRunner(); },
   async sendMsg(el) {
     try { await api('PUT', `/api/users/${el.dataset.id}/message`, { text: $('#coachTxt').value }); toast($('#coachTxt').value.trim() ? 'Wiadomość zapisana' : 'Wiadomość usunięta'); } catch (e) { toast(e.message); }
   },
   async delMeasure(el) { if (!confirm('Usunąć ten pomiar?')) return; try { await api('DELETE', '/api/measures/' + el.dataset.id); render(); } catch (e) { toast(e.message); } },
-  cancelWorkout() { if (confirm('Anulować trening? Postęp zostanie utracony.')) { WK = null; saveWK(); A.skipRest(); render(); } },
+  cancelWorkout() { if (confirm('Anulować trening? Postęp zostanie utracony.')) { WK = null; saveWK(); A.skipRest(); releaseAwake(); render(); } },
   async delHist(el) {
     if (!confirm('Usunąć ten trening z historii?')) return;
     try { await api('DELETE', '/api/workouts/' + el.dataset.h); render(); } catch (e) { toast(e.message); }
@@ -898,6 +952,7 @@ function copyList(q) {
     .map((u) => `<button class="btn sec" data-act="copyTo" data-client="${u.id}">${esc(u.name)} <small>@${esc(u.username)}</small></button>`).join('') || '<p class="muted">Brak wyników.</p>';
 }
 const C = {
+  soundVol() { unlockAudio(); beep('tick'); },
   planName(el) { PLAN.name = el.value.trim() || 'Plan'; savePlan(); },
   planInfo(el) { PLAN.data.info = el.value.trim(); savePlan(); },
   dayName(el) { const d = PLAN.data.days.find((x) => x.id === el.dataset.day); d.name = el.value.trim() || 'Dzień'; savePlan(); },
@@ -920,6 +975,7 @@ const C = {
   },
 };
 const I = {
+  soundVol(el) { try { localStorage.setItem('soundVol', el.value); } catch { /* ignore */ } const l = $('#volLbl', el.closest('.sndset')); if (l) l.textContent = el.value + '%'; },
   libq(el) { ui.q = el.value; ui.limit = 40; refreshLib(); },
   usersQ(el) { ui.usersQ = el.value; $('#userlist').innerHTML = userList(); },
   copyQ(el) { $('#copylist').innerHTML = copyList(el.value); },
